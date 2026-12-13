@@ -20,3 +20,16 @@ Cost design: serverless, near $0 at student scale. No always-on EC2/NAT/ALB/RDS/
 - Sample data is labelled SAMPLE.
 - Nothing auto-deletes. Cleanup requires explicit approval.
 - Never commit AWS keys. Use IAM roles.
+
+## Phase 2 — scanner + Terraform draft
+- `lambda/scanner.py`: read-only boto3 scanner (Describe/List only, deletes nothing)
+- `terraform/main.tf`: DynamoDB, SNS, Lambda, EventBridge daily, read-only IAM draft
+- `tests/test_scanner.py`: mock test
+
+## Phase 3 — dashboard data connection
+- `sample-findings.json`: scanner-shaped sample payload
+- `config.js`: set `BILLSHIELD_API_URL` after API deployment; empty uses sample data
+- `lambda/api.py`: read-only GET findings API draft for API Gateway + DynamoDB
+- Dashboard fetches API/sample JSON and falls back to embedded sample data on `file://`
+
+Repo: https://github.com/Parth-Deshmukh-2004/billshield
