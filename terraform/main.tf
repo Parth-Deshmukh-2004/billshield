@@ -74,7 +74,7 @@ resource "aws_iam_role_policy" "scanner_readonly" {
       },
       {
         Effect   = "Allow"
-        Action   = ["dynamodb:PutItem", "dynamodb:Query"]
+        Action   = ["dynamodb:PutItem", "dynamodb:Query", "dynamodb:Scan", "dynamodb:DeleteItem"]
         Resource = aws_dynamodb_table.findings.arn
       },
       {

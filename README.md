@@ -51,3 +51,5 @@ Repo: https://github.com/Parth-Deshmukh-2004/billshield
 - Findings API: https://fxwmevzrg6.execute-api.ap-south-1.amazonaws.com/findings
 - First scanner run returned finding_count 0, saved_to_dynamodb 0, alert_sent false.
 - Dashboard config now points to the real API; cleanup remains demo-only.
+
+- Scanner now removes resolved findings from DynamoDB when a later scan no longer sees them.

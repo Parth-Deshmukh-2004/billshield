@@ -125,6 +125,19 @@ def save_findings(table, findings, region):
     return len(findings)
 
 
+def clear_resolved_findings(table, findings):
+    """Remove DynamoDB findings that are no longer present in this scan."""
+    current_ids = {f["resource_id"] for f in findings}
+    removed = 0
+    response = table.scan(ProjectionExpression="resource_id")
+    for item in response.get("Items", []):
+        resource_id = item.get("resource_id")
+        if resource_id and resource_id not in current_ids:
+            table.delete_item(Key={"resource_id": resource_id})
+            removed += 1
+    return removed
+
+
 def send_alert(sns, topic_arn, findings, total):
     """Publish one SNS summary alert. No alert when there is no waste."""
     if not topic_arn or not findings:
@@ -160,10 +173,12 @@ def lambda_handler(event, context):
     total = round(sum(f["estimated_monthly_risk_usd"] for f in findings), 2)
 
     saved = 0
+    resolved_removed = 0
     table_name = os.environ.get("FINDINGS_TABLE")
     if table_name:
         table = boto3.resource("dynamodb", region_name=region).Table(table_name)
         saved = save_findings(table, findings, region)
+        resolved_removed = clear_resolved_findings(table, findings)
 
     alert_sent = send_alert(
         boto3.client("sns", region_name=region),
@@ -177,6 +192,7 @@ def lambda_handler(event, context):
         "estimated_monthly_risk_usd": total,
         "findings": findings,
         "saved_to_dynamodb": saved,
+        "resolved_removed": resolved_removed,
         "alert_sent": alert_sent,
         "note": "Read-only scan. Nothing was deleted or modified.",
     }

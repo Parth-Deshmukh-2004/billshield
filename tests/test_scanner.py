@@ -43,9 +43,16 @@ def test_run_scan_finds_only_risky_resources():
 class FakeTable:
     def __init__(self):
         self.items = []
+        self.deleted = []
 
     def put_item(self, Item):
         self.items.append(Item)
+
+    def scan(self, ProjectionExpression):
+        return {"Items": [{"resource_id": "vol-123"}, {"resource_id": "vol-old"}]}
+
+    def delete_item(self, Key):
+        self.deleted.append(Key["resource_id"])
 
 
 class FakeSNS:
@@ -68,6 +75,8 @@ def test_save_and_alert():
     assert "Nothing was deleted" in sns.messages[0][2]
     assert scanner.send_alert(sns, "arn:topic", [], 0) is False
     assert len(sns.messages) == 1
+    assert scanner.clear_resolved_findings(table, findings) == 1
+    assert table.deleted == ["vol-old"]
 
 
 if __name__ == "__main__":
