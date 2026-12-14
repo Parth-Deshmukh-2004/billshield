@@ -39,3 +39,9 @@ Repo: https://github.com/Parth-Deshmukh-2004/billshield
 - Scanner publishes one SNS summary alert when `ALERT_TOPIC_ARN` is set and waste is found; no alert when clean.
 - Scanner still deletes/modifies nothing. Mock tests cover save + alert.
 - Terraform validation fix is included locally; AWS deployment still requires review, Budget alert, and explicit approval.
+
+## Phase 5 — dashboard API infrastructure (local, not deployed)
+- Terraform adds API Gateway HTTP API `GET /findings` -> API Lambda -> DynamoDB Scan.
+- API IAM role is read-only (`dynamodb:Scan` on findings table + logs).
+- Terraform output `findings_api_url` is the URL to paste into `config.js` after deployment.
+- Validated locally with `terraform validate`; no AWS deployment yet.
