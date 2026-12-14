@@ -44,7 +44,7 @@
   <p>AWS cost and cleanup register for students &bull; Sample data &bull; Nothing deletes without approval</p>
 </header>
 <main class="wrap">
-  <div class="notice"><strong>Demo register:</strong> findings below are sample data. A real user deploys BillShield in their own AWS account with Terraform, so the scanner checks only their account and no AWS keys are shared with this website.</div>
+  <div class="notice" id="notice"><strong>Demo register:</strong> findings below are sample data. A real user deploys BillShield in their own AWS account with Terraform, so the scanner checks only their account and no AWS keys are shared with this website.</div>
 
   <div class="summary">
     <div><div class="label">Waste found</div><div class="num" id="waste">$39.00/mo</div></div>
@@ -104,7 +104,7 @@ function render(){
     const row=document.createElement('tr');
     const c1=document.createElement('td');
     const title=document.createElement('strong');title.textContent=x.name;
-    const detail=document.createElement('div');detail.className='small';detail.textContent=x.detail+(x.done?' - APPROVED':' - SAMPLE');
+    const detail=document.createElement('div');detail.className='small';detail.textContent=x.detail+(x.done?' - APPROVED':(window.BILLSHIELD_API_URL?'':' - SAMPLE'));
     c1.append(title,detail);
     const c2=document.createElement('td');c2.textContent=x.why;
     const c3=document.createElement('td');c3.className=x.level;c3.textContent=x.cost?('~$'+x.cost.toFixed(2)+'/mo'):'Review';
@@ -127,11 +127,20 @@ async function loadFindings(){
     if(!r.ok)throw new Error(r.status);
     const payload=await r.json();
     const items=payload.findings||[];
-    if(items.length){
-      data.length=0;
-      items.forEach(f=>data.push({id:f.resource_id,name:f.type.replaceAll('_',' '),detail:f.resource_id+' - '+f.detail,cost:+f.estimated_monthly_risk_usd||0,level:f.estimated_monthly_risk_usd>=10?'danger':'warn',why:f.why_it_costs}));
-      render();
+    data.length=0;
+    items.forEach(f=>data.push({id:f.resource_id,name:f.type.replaceAll('_',' '),detail:f.resource_id+' - '+f.detail,cost:+f.estimated_monthly_risk_usd||0,level:f.estimated_monthly_risk_usd>=10?'danger':'warn',why:f.why_it_costs}));
+    if(window.BILLSHIELD_API_URL){
+      document.getElementById('notice').innerHTML='<strong>Live register:</strong> findings below come from the deployed BillShield API in ap-south-1. Cleanup is still demo-only and deletes nothing.';
+      if(!items.length){
+        const row=document.createElement('tr');
+        const cell=document.createElement('td');cell.colSpan=4;cell.textContent='No waste found in the latest scan. Your account is clean.';
+        row.append(cell);box.append(row);
+        document.getElementById('waste').textContent='$0.00/mo';
+        document.getElementById('count').textContent='0';
+        return;
+      }
     }
+    render();
   }catch(e){/* file fallback keeps embedded sample data */}
 }
 render();loadFindings();
