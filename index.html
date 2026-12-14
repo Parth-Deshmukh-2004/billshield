@@ -112,7 +112,21 @@ function render(){
     const b=document.createElement('button');
     b.textContent=x.done?'Approved':'Approve cleanup';
     b.disabled=!!x.done;
-    b.onclick=()=>{x.done=true;saved+=x.cost;document.getElementById('saved').textContent='$'+saved.toFixed(2)+'/mo';render()};
+    b.onclick=async()=>{
+      if(!window.BILLSHIELD_API_URL){x.done=true;saved+=x.cost;document.getElementById('saved').textContent='$'+saved.toFixed(2)+'/mo';render();return}
+      const token=sessionStorage.getItem('billshieldCleanupToken')||prompt('Enter BillShield cleanup token');
+      if(!token)return;sessionStorage.setItem('billshieldCleanupToken',token);
+      const confirmId=prompt('Type exact resource ID to delete: '+x.id);
+      if(confirmId!==x.id){alert('Cleanup cancelled');return}
+      b.disabled=true;b.textContent='Deleting...';
+      try{
+        const cleanupUrl=window.BILLSHIELD_API_URL.replace(/\/findings$/,'/cleanup');
+        const r=await fetch(cleanupUrl,{method:'POST',headers:{'Content-Type':'application/json','x-cleanup-token':token},body:JSON.stringify({resource_id:x.id,confirm:confirmId})});
+        const result=await r.json();
+        if(!r.ok||!result.ok)throw new Error(result.error||result.message||r.status);
+        x.done=true;saved+=x.cost;document.getElementById('saved').textContent='$'+saved.toFixed(2)+'/mo';render();alert(result.message);
+      }catch(e){alert('Cleanup failed: '+e.message);b.disabled=false;b.textContent='Approve cleanup'}
+    };
     c4.append(b);
     row.append(c1,c2,c3,c4);
     box.append(row);
@@ -130,7 +144,7 @@ async function loadFindings(){
     data.length=0;
     items.forEach(f=>data.push({id:f.resource_id,name:f.type.replaceAll('_',' '),detail:f.resource_id+' - '+f.detail,cost:+f.estimated_monthly_risk_usd||0,level:f.estimated_monthly_risk_usd>=10?'danger':'warn',why:f.why_it_costs}));
     if(window.BILLSHIELD_API_URL){
-      document.getElementById('notice').innerHTML='<strong>Live register:</strong> findings below come from the deployed BillShield API in ap-south-1. Cleanup is still demo-only and deletes nothing.';
+      document.getElementById('notice').innerHTML='<strong>Live register:</strong> findings below come from the deployed BillShield API in ap-south-1. Cleanup requires your private token and exact resource ID confirmation.';
       if(!items.length){
         const row=document.createElement('tr');
         const cell=document.createElement('td');cell.colSpan=4;cell.textContent='No waste found in the latest scan. Your account is clean.';

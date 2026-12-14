@@ -198,8 +198,8 @@ resource "aws_apigatewayv2_api" "findings" {
   protocol_type = "HTTP"
   cors_configuration {
     allow_origins = ["*"]
-    allow_methods = ["GET"]
-    allow_headers = ["content-type"]
+    allow_methods = ["GET", "POST", "OPTIONS"]
+    allow_headers = ["content-type", "x-cleanup-token"]
   }
 }
 
@@ -232,4 +232,99 @@ resource "aws_lambda_permission" "apigateway" {
 
 output "findings_api_url" {
   value = "${aws_apigatewayv2_api.findings.api_endpoint}/findings"
+}
+
+
+variable "cleanup_token" {
+  description = "Secret token required for approval cleanup"
+  type        = string
+  sensitive   = true
+}
+
+resource "aws_iam_role" "cleanup" {
+  name = "billshield-cleanup-role"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Service = "lambda.amazonaws.com" }
+      Action    = "sts:AssumeRole"
+    }]
+  })
+}
+
+resource "aws_iam_role_policy" "cleanup_limited" {
+  role = aws_iam_role.cleanup.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "ec2:DescribeVolumes", "ec2:DeleteVolume",
+          "ec2:DescribeAddresses", "ec2:ReleaseAddress",
+          "ec2:DescribeSnapshots", "ec2:DeleteSnapshot"
+        ]
+        Resource = "*"
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["dynamodb:GetItem", "dynamodb:DeleteItem"]
+        Resource = aws_dynamodb_table.findings.arn
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"]
+        Resource = "arn:aws:logs:*:*:*"
+      }
+    ]
+  })
+}
+
+data "archive_file" "cleanup_zip" {
+  type        = "zip"
+  source_file = "${path.module}/../lambda/cleanup.py"
+  output_path = "${path.module}/cleanup.zip"
+}
+
+resource "aws_lambda_function" "cleanup" {
+  function_name    = "billshield-cleanup"
+  role             = aws_iam_role.cleanup.arn
+  handler          = "cleanup.lambda_handler"
+  runtime          = "python3.12"
+  filename         = data.archive_file.cleanup_zip.output_path
+  source_code_hash = data.archive_file.cleanup_zip.output_base64sha256
+  timeout          = 30
+  memory_size      = 128
+  environment {
+    variables = {
+      FINDINGS_TABLE = aws_dynamodb_table.findings.name
+      CLEANUP_TOKEN  = var.cleanup_token
+    }
+  }
+}
+
+resource "aws_apigatewayv2_integration" "cleanup" {
+  api_id                 = aws_apigatewayv2_api.findings.id
+  integration_type       = "AWS_PROXY"
+  integration_uri        = aws_lambda_function.cleanup.invoke_arn
+  payload_format_version = "2.0"
+}
+
+resource "aws_apigatewayv2_route" "cleanup" {
+  api_id    = aws_apigatewayv2_api.findings.id
+  route_key = "POST /cleanup"
+  target    = "integrations/${aws_apigatewayv2_integration.cleanup.id}"
+}
+
+resource "aws_lambda_permission" "cleanup_apigateway" {
+  statement_id  = "AllowCleanupAPIGateway"
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.cleanup.function_name
+  principal     = "apigateway.amazonaws.com"
+  source_arn    = "${aws_apigatewayv2_api.findings.execution_arn}/*/*"
+}
+
+output "cleanup_api_url" {
+  value = "${aws_apigatewayv2_api.findings.api_endpoint}/cleanup"
 }

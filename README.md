@@ -53,3 +53,8 @@ Repo: https://github.com/Parth-Deshmukh-2004/billshield
 - Dashboard config now points to the real API; cleanup remains demo-only.
 
 - Scanner now removes resolved findings from DynamoDB when a later scan no longer sees them.
+
+## Phase 6 — approval cleanup (local, not deployed)
+- Cleanup Lambda deletes only one approved unattached EBS, unassociated Elastic IP, or old snapshot.
+- Requires private cleanup token, exact resource ID confirmation, DynamoDB finding lookup, and live state recheck.
+- NAT Gateway and EC2 cleanup intentionally excluded in first version.
