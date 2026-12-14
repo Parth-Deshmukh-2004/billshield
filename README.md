@@ -69,3 +69,5 @@ cd billshield
 ```
 Script asks alert email + cleanup token, runs Terraform, writes your API URL to config.js. Confirm SNS email after deploy. Publish your fork with GitHub Pages or open index.html locally.
 Remove: `cd terraform && terraform destroy -var="alert_email=you@email.com"` with same cleanup token environment variable set.
+
+Full guide: [MANUAL.md](MANUAL.md)
