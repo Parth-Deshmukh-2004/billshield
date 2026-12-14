@@ -45,3 +45,9 @@ Repo: https://github.com/Parth-Deshmukh-2004/billshield
 - API IAM role is read-only (`dynamodb:Scan` on findings table + logs).
 - Terraform output `findings_api_url` is the URL to paste into `config.js` after deployment.
 - Validated locally with `terraform validate`; no AWS deployment yet.
+
+## Deployed — 14 Dec 2026
+- Terraform apply created 17 resources in ap-south-1.
+- Findings API: https://fxwmevzrg6.execute-api.ap-south-1.amazonaws.com/findings
+- First scanner run returned finding_count 0, saved_to_dynamodb 0, alert_sent false.
+- Dashboard config now points to the real API; cleanup remains demo-only.
