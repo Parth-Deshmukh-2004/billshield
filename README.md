@@ -33,3 +33,9 @@ Cost design: serverless, near $0 at student scale. No always-on EC2/NAT/ALB/RDS/
 - Dashboard fetches API/sample JSON and falls back to embedded sample data on `file://`
 
 Repo: https://github.com/Parth-Deshmukh-2004/billshield
+
+## Phase 4 — save findings + alert (local, not deployed)
+- Scanner saves each finding to DynamoDB when `FINDINGS_TABLE` is set, with region and `last_seen_at`.
+- Scanner publishes one SNS summary alert when `ALERT_TOPIC_ARN` is set and waste is found; no alert when clean.
+- Scanner still deletes/modifies nothing. Mock tests cover save + alert.
+- Terraform validation fix is included locally; AWS deployment still requires review, Budget alert, and explicit approval.

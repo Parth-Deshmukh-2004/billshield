@@ -2,24 +2,42 @@
 # Creates only serverless/pay-per-use resources. No EC2/NAT/ALB/RDS/EKS.
 terraform {
   required_providers {
-    aws = { source = "hashicorp/aws", version = "~> 5.0" }
-    archive = { source = "hashicorp/archive", version = "~> 2.0" }
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 5.0"
+    }
+    archive = {
+      source  = "hashicorp/archive"
+      version = "~> 2.0"
+    }
   }
 }
 
-variable "region" { default = "ap-south-1" }
-variable "alert_email" { description = "Email for SNS alerts" }
+variable "region" {
+  default = "ap-south-1"
+}
+variable "alert_email" {
+  description = "Email for SNS alerts"
+  type        = string
+}
 
-provider "aws" { region = var.region }
+provider "aws" {
+  region = var.region
+}
 
 resource "aws_dynamodb_table" "findings" {
   name         = "billshield-findings"
   billing_mode = "PAY_PER_REQUEST"
   hash_key     = "resource_id"
-  attribute { name = "resource_id", type = "S" }
+  attribute {
+    name = "resource_id"
+    type = "S"
+  }
 }
 
-resource "aws_sns_topic" "alerts" { name = "billshield-alerts" }
+resource "aws_sns_topic" "alerts" {
+  name = "billshield-alerts"
+}
 
 resource "aws_sns_topic_subscription" "email" {
   topic_arn = aws_sns_topic.alerts.arn
@@ -32,9 +50,9 @@ resource "aws_iam_role" "scanner" {
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
-      Effect = "Allow"
+      Effect    = "Allow"
       Principal = { Service = "lambda.amazonaws.com" }
-      Action = "sts:AssumeRole"
+      Action    = "sts:AssumeRole"
     }]
   })
 }
@@ -55,18 +73,18 @@ resource "aws_iam_role_policy" "scanner_readonly" {
         Resource = "*"
       },
       {
-        Effect = "Allow"
-        Action = ["dynamodb:PutItem", "dynamodb:Query"]
+        Effect   = "Allow"
+        Action   = ["dynamodb:PutItem", "dynamodb:Query"]
         Resource = aws_dynamodb_table.findings.arn
       },
       {
-        Effect = "Allow"
-        Action = ["sns:Publish"]
+        Effect   = "Allow"
+        Action   = ["sns:Publish"]
         Resource = aws_sns_topic.alerts.arn
       },
       {
-        Effect = "Allow"
-        Action = ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"]
+        Effect   = "Allow"
+        Action   = ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"]
         Resource = "arn:aws:logs:*:*:*"
       }
     ]
@@ -90,7 +108,7 @@ resource "aws_lambda_function" "scanner" {
   memory_size      = 256
   environment {
     variables = {
-      FINDINGS_TABLE = aws_dynamodb_table.findings.name
+      FINDINGS_TABLE  = aws_dynamodb_table.findings.name
       ALERT_TOPIC_ARN = aws_sns_topic.alerts.arn
     }
   }
@@ -114,5 +132,9 @@ resource "aws_lambda_permission" "eventbridge" {
   source_arn    = aws_cloudwatch_event_rule.daily.arn
 }
 
-output "scanner_function" { value = aws_lambda_function.scanner.function_name }
-output "findings_table" { value = aws_dynamodb_table.findings.name }
+output "scanner_function" {
+  value = aws_lambda_function.scanner.function_name
+}
+output "findings_table" {
+  value = aws_dynamodb_table.findings.name
+}

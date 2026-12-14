@@ -7,6 +7,7 @@ approval-gated step that is intentionally not implemented here yet.
 import json
 import os
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 
 
 def _finding(kind, resource_id, detail, monthly_risk, why):
@@ -112,6 +113,42 @@ def run_scan(ec2, owner_id):
     return findings
 
 
+def save_findings(table, findings, region):
+    """Save findings to DynamoDB. Table is injected for easy mock testing."""
+    now = datetime.now(timezone.utc).isoformat()
+    for finding in findings:
+        item = dict(finding)
+        item["estimated_monthly_risk_usd"] = Decimal(str(item["estimated_monthly_risk_usd"]))
+        item["region"] = region
+        item["last_seen_at"] = now
+        table.put_item(Item=item)
+    return len(findings)
+
+
+def send_alert(sns, topic_arn, findings, total):
+    """Publish one SNS summary alert. No alert when there is no waste."""
+    if not topic_arn or not findings:
+        return False
+    lines = [
+        "BillShield found AWS resources that may be wasting money.",
+        f"Findings: {len(findings)}",
+        f"Estimated monthly risk: ${total}",
+        "",
+    ]
+    for finding in findings:
+        lines.append(
+            f"- {finding['type']} {finding['resource_id']}: "
+            f"{finding['detail']} (about ${finding['estimated_monthly_risk_usd']}/month)"
+        )
+    lines += ["", "Nothing was deleted. Review each resource before cleanup."]
+    sns.publish(
+        TopicArn=topic_arn,
+        Subject="BillShield: AWS waste found",
+        Message="\n".join(lines),
+    )
+    return True
+
+
 def lambda_handler(event, context):
     import boto3
 
@@ -121,11 +158,26 @@ def lambda_handler(event, context):
     owner_id = sts.get_caller_identity()["Account"]
     findings = run_scan(ec2, owner_id)
     total = round(sum(f["estimated_monthly_risk_usd"] for f in findings), 2)
+
+    saved = 0
+    table_name = os.environ.get("FINDINGS_TABLE")
+    if table_name:
+        table = boto3.resource("dynamodb", region_name=region).Table(table_name)
+        saved = save_findings(table, findings, region)
+
+    alert_sent = send_alert(
+        boto3.client("sns", region_name=region),
+        os.environ.get("ALERT_TOPIC_ARN"),
+        findings,
+        total,
+    )
     result = {
         "region": region,
         "finding_count": len(findings),
         "estimated_monthly_risk_usd": total,
         "findings": findings,
+        "saved_to_dynamodb": saved,
+        "alert_sent": alert_sent,
         "note": "Read-only scan. Nothing was deleted or modified.",
     }
     print(json.dumps(result))

@@ -40,6 +40,37 @@ def test_run_scan_finds_only_risky_resources():
     assert all(f["status"] == "OPEN" for f in findings)
 
 
+class FakeTable:
+    def __init__(self):
+        self.items = []
+
+    def put_item(self, Item):
+        self.items.append(Item)
+
+
+class FakeSNS:
+    def __init__(self):
+        self.messages = []
+
+    def publish(self, TopicArn, Subject, Message):
+        self.messages.append((TopicArn, Subject, Message))
+
+
+def test_save_and_alert():
+    findings = scanner.run_scan(FakeEC2(), owner_id="123456789012")
+    table = FakeTable()
+    assert scanner.save_findings(table, findings, "ap-south-1") == 5
+    assert table.items[0]["region"] == "ap-south-1"
+    assert "last_seen_at" in table.items[0]
+
+    sns = FakeSNS()
+    assert scanner.send_alert(sns, "arn:topic", findings, 36.1) is True
+    assert "Nothing was deleted" in sns.messages[0][2]
+    assert scanner.send_alert(sns, "arn:topic", [], 0) is False
+    assert len(sns.messages) == 1
+
+
 if __name__ == "__main__":
     test_run_scan_finds_only_risky_resources()
+    test_save_and_alert()
     print("scanner test passed")
