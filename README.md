@@ -58,3 +58,14 @@ Repo: https://github.com/Parth-Deshmukh-2004/billshield
 - Cleanup Lambda deletes only one approved unattached EBS, unassociated Elastic IP, or old snapshot.
 - Requires private cleanup token, exact resource ID confirmation, DynamoDB finding lookup, and live state recheck.
 - NAT Gateway and EC2 cleanup intentionally excluded in first version.
+
+## Easy deploy
+Prerequisites: AWS account, Budget alert, AWS CLI configured, Terraform, Git.
+```bash
+git clone https://github.com/Parth-Deshmukh-2004/billshield.git
+cd billshield
+./deploy.sh        # Linux/macOS
+# Windows PowerShell: .\deploy.ps1
+```
+Script asks alert email + cleanup token, runs Terraform, writes your API URL to config.js. Confirm SNS email after deploy. Publish your fork with GitHub Pages or open index.html locally.
+Remove: `cd terraform && terraform destroy -var="alert_email=you@email.com"` with same cleanup token environment variable set.
